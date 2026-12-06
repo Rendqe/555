@@ -9,11 +9,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack archive
         run: |
+          echo "Файлы в репозитории:"
+          find . -path ./.git -prune -o -type f -print | head -50
+          ARCHIVE=$(find . -path ./.git -prune -o -type f \( -iname '*.rar' -o -iname '*.zip' -o -iname '*.7z' \) -print | head -n 1)
+          if [ -z "$ARCHIVE" ]; then
+            echo "::error::Архив (.rar/.zip/.7z) не найден в репозитории. Загрузите его и перезапустите."
+            exit 1
+          fi
+          echo "Найден архив: $ARCHIVE"
           sudo apt-get update -qq
-          sudo apt-get install -y -qq unrar p7zip-full
+          sudo apt-get install -y -qq unrar p7zip-full unzip
           mkdir unpacked
-          for f in *.rar; do unrar x -o+ -y "$f" unpacked/ || 7z x -y -ounpacked "$f"; done
-          dirname "$(find unpacked -name 'settings.gradle*' | head -n 1)" > projdir.txt
+          case "${ARCHIVE,,}" in
+            *.zip) unzip -q -o "$ARCHIVE" -d unpacked ;;
+            *) unrar x -o+ -y "$ARCHIVE" unpacked/ || 7z x -y -ounpacked "$ARCHIVE" ;;
+          esac
+          SETTINGS=$(find unpacked -name 'settings.gradle*' | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "::error::В архиве нет settings.gradle(.kts). Содержимое:"
+            find unpacked | head -50
+            exit 1
+          fi
+          dirname "$SETTINGS" > projdir.txt
           cat projdir.txt
       - uses: actions/setup-java@v4
         with:
