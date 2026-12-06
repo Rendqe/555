@@ -1,0 +1,30 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack archive
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unrar p7zip-full
+          mkdir unpacked
+          for f in *.rar; do unrar x -o+ -y "$f" unpacked/ || 7z x -y -ounpacked "$f"; done
+          dirname "$(find unpacked -name 'settings.gradle*' | head -n 1)" > projdir.txt
+          cat projdir.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build
+        run: cd "$(cat projdir.txt)" && gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MangaLens-debug-apk
+          path: unpacked/**/build/outputs/apk/debug/*.apk
